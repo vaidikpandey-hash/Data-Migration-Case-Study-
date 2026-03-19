@@ -1,0 +1,141 @@
+# Swish Food Delivery - Bronze Layer Configuration
+# All paths are relative to the project root
+
+bronze_root: "bronze"
+staging_root: "staging"
+source_root: "source"
+
+# S3 configuration for selective data push
+s3:
+  bucket: "dump-s3-migration"
+  prefix: "migration"
+  # All 9 tables pushed to S3
+  enabled_tables:
+    - "locations_full_snapshot" # DAG 01 - monthly
+    - "orders_incremental"     # DAG 02 - every 30 min
+    - "order_status_cdc"       # DAG 03 - every 3 hours
+    - "rider_location_stream"  # DAG 04 - every 15 min (Kafka)
+    - "menu_images_batch"      # DAG 05 - daily
+    - "weather_api"            # DAG 06 - weekly
+    - "brand_campaign_api"     # DAG 07 - monthly
+    - "server_logs"            # DAG 08 - every 15 min (Kafka)
+    - "marketing_events"       # DAG 09 - monthly
+
+# OpenLineage configuration
+openlineage:
+  transport: "kafka"                    # kafka | http
+  namespace: "swish_bronze"
+  kafka:
+    bootstrap_servers: "kafka:9092"
+    topic: "openlineage.events"
+    flush: true
+  # Fallback HTTP config (if switching transport to http)
+  http:
+    url: "http://marquez:5000"
+    endpoint: "api/v1/lineage"
+
+# Kafka configuration for high-frequency streams
+kafka:
+  broker: "kafka:9092"
+  topics:
+    rider_gps:
+      mode: "file"  # Switch to "kafka" when broker is active
+      source_type: "csv"
+      source_path: "source/streaming/rider_gps"
+      table: "rider_location_stream"
+      group_id: "swish_bronze_rider_gps"
+      kafka_topic: "swish.rider.gps"
+    server_logs:
+      mode: "file"  # Switch to "kafka" when broker is active
+      source_type: "log"
+      source_path: "source/logs/server_access.log"
+      table: "server_logs"
+      group_id: "swish_bronze_server_logs"
+      kafka_topic: "swish.backend.logs"
+
+sources:
+  locations:
+    source_system: "swish_ops_db"
+    schedule: "0 2 * * 0"  # Weekly Sunday 2 AM
+    table: "locations_full_snapshot"
+    db_path: "source/databases/swish_ops.db"
+    db_table: "locations"
+
+  orders:
+    source_system: "swish_orders_db"
+    schedule: "0 3 * * *"  # Daily 3 AM
+    table: "orders_incremental"
+    db_path: "source/databases/swish_orders.db"
+    db_table: "orders"
+    watermark_column: "updated_at"
+
+  order_status:
+    source_system: "swish_orders_db_cdc"
+    schedule: "*/15 * * * *"  # Every 15 minutes
+    table: "order_status_cdc"
+    cdc_path: "source/cdc_log/order_changes.jsonl"
+
+  rider_location:
+    source_system: "rider_gps_stream"
+    schedule: "*/5 * * * *"  # Every 5 minutes
+    table: "rider_location_stream"
+    stream_path: "source/streaming/rider_gps"
+
+  menu_images:
+    source_system: "restaurant_portal"
+    schedule: "0 1 * * *"  # Daily 1 AM
+    table: "menu_images_batch"
+    upload_path: "source/batch_files/menu_uploads"
+
+  weather:
+    source_system: "openweathermap_api"
+    schedule: "0 * * * *"  # Hourly
+    table: "weather_api"
+    api_base_url: "https://api.openweathermap.org/data/2.5/weather"
+    api_key_env_var: "OPENWEATHER_API_KEY"
+    cache_path: "source/api_cache/weather_sample.json"
+    cities:
+      - name: "Mumbai"
+        lat: 19.076
+        lon: 72.877
+      - name: "Delhi"
+        lat: 28.613
+        lon: 77.209
+      - name: "Bangalore"
+        lat: 12.971
+        lon: 77.594
+      - name: "Hyderabad"
+        lat: 17.385
+        lon: 78.486
+      - name: "Chennai"
+        lat: 13.082
+        lon: 80.270
+      - name: "Pune"
+        lat: 18.520
+        lon: 73.856
+      - name: "Kolkata"
+        lat: 22.572
+        lon: 88.363
+      - name: "Jaipur"
+        lat: 26.912
+        lon: 75.787
+
+  brand_campaigns:
+    source_system: "ad_platform_excel"
+    schedule: "0 6 * * *"  # Daily 6 AM
+    table: "brand_campaign_api"
+    excel_path: "source/excel/brand_campaigns.xlsx"
+    sheet_name: "active_campaigns"
+
+  server_logs:
+    source_system: "swish_backend"
+    schedule: "0 */4 * * *"  # Every 4 hours
+    table: "server_logs"
+    log_path: "source/logs/server_access.log"
+
+  marketing_events:
+    source_system: "swish_marketing_platform"
+    schedule: "0 5 * * 1"  # Weekly Monday 5 AM
+    table: "marketing_events"
+    excel_path: "source/excel/marketing_events.xlsx"
+    sheet_name: "all_events"

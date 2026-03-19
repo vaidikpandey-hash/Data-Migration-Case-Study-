@@ -1,0 +1,21 @@
+[project]
+name = "migration-casestudy-swish"
+version = "0.1.0"
+description = "Swish Food Delivery - Bronze Layer Data Ingestion Case Study"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "apache-airflow>=3.1.8",
+    "pyarrow>=19.0",
+    "pandas>=2.2",
+    "pyyaml>=6.0",
+    "openpyxl>=3.1",
+    "requests>=2.31",
+    "apache-airflow-providers-openlineage>=2.0.0",
+    "openlineage-python>=1.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+]

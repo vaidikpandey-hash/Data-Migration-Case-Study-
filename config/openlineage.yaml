@@ -1,0 +1,20 @@
+# ============================================================
+# OpenLineage Configuration for Swish Bronze Layer
+# ============================================================
+# This file is read by the Airflow OpenLineage provider.
+# Airflow picks it up via the OPENLINEAGE_CONFIG env var.
+# ============================================================
+
+# --- Transport: Kafka (durable, buffered event delivery) ---
+transport:
+  type: kafka
+  config:
+    bootstrap.servers: "kafka:9092"
+    acks: "all"
+    retries: 3
+    linger.ms: 50
+  topic: "openlineage.events"
+  flush: true
+
+# --- Namespace: Groups all datasets/jobs under one logical name ---
+namespace: "swish_bronze"
